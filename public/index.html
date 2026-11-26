@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Razorpay Payment Checkout</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .container {
+      background: #ffffff;
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      max-width: 420px;
+      width: 100%;
+    }
+    h1 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 1.5rem;
+      font-size: 1.5rem;
+    }
+    .form-group {
+      margin-bottom: 1rem;
+    }
+    label {
+      display: block;
+      margin-bottom: 0.4rem;
+      font-size: 0.9rem;
+      color: #555;
+    }
+    input[type="number"] {
+      width: 100%;
+      padding: 0.6rem;
+      font-size: 1rem;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      width: 100%;
+      padding: 0.8rem;
+      font-size: 1rem;
+      background: #0099ff;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:disabled {
+      background: #999;
+      cursor: not-allowed;
+    }
+    button:hover:not(:disabled) {
+      background: #007acc;
+    }
+    #message {
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      text-align: center;
+      min-height: 1.2rem;
+    }
+    .success { color: #28a745; }
+    .error { color: #dc3545; }
+    .loading { color: #ffc107; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Razorpay Checkout</h1>
+    <div class="form-group">
+      <label for="amount">Amount (INR)</label>
+      <input type="number" id="amount" placeholder="Enter amount" min="1" step="any" />
+    </div>
+    <button id="payButton">Pay Now</button>
+    <div id="message"></div>
+  </div>
+
+  <script>
+    const amountInput = document.getElementById("amount");
+    const payButton = document.getElementById("payButton");
+    const messageEl = document.getElementById("message");
+
+    function setMessage(text, type) {
+      messageEl.textContent = text;
+      messageEl.className = type;
+    }
+
+    payButton.addEventListener("click", async () => {
+      const amount = amountInput.value.trim();
+
+      if (!amount || isNaN(amount) || Number(amount) <= 0) {
+        setMessage("Please enter a valid amount.", "error");
+        return;
+      }
+
+      payButton.disabled = true;
+      setMessage("Creating order...", "loading");
+
+      try {
+        const response = await fetch("/api/payment/create-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amount }),
+        });
+
+        const data = await response.json();
+
+        if (!data.success || !data.orderId) {
+          setMessage(data.message || "Failed to create order.", "error");
+          payButton.disabled = false;
+          return;
+        }
+
+        setMessage("Opening Razorpay Checkout...", "loading");
+
+        const options = {
+          key: data.keyId,
+          amount: data.amount,
+          currency: data.currency,
+          name: "Razorpay Demo",
+          description: "Test payment",
+          order_id: data.orderId,
+          handler: function (response) {
+            setMessage("Payment successful! Verifying signature...", "loading");
+            fetch("/api/payment/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              }),
+            })
+              .then((res) => res.json())
+              .then((verifyData) => {
+                if (verifyData.success) {
+                  setMessage("Payment verified successfully!", "success");
+                } else {
+                  setMessage("Payment failed: " + (verifyData.message || "Invalid signature"), "error");
+                }
+                payButton.disabled = false;
+              })
+              .catch(() => {
+                setMessage("Verification request failed.", "error");
+                payButton.disabled = false;
+              });
+          },
+          prefill: {
+            name: "Test User",
+            email: "test@example.com",
+            contact: "9999999999",
+          },
+          theme: { color: "#0099ff" },
+          modal: {
+            ondismiss: function () {
+              setMessage("Checkout closed without payment.", "error");
+              payButton.disabled = false;
+            },
+          },
+        };
+
+        const rzp = new Razorpay(options);
+        rzp.open();
+      } catch (error) {
+        console.error(error);
+        setMessage("An error occurred.", "error");
+        payButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "razorpay-payment",
+  "version": "1.0.0",
+  "description": "Minimal Razorpay payment integration with Node.js, Express.js and Razorpay SDK (CommonJS)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
+  },
+  "keywords": ["razorpay", "payment", "express", "nodejs"],
+  "author": "Kilo",
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "razorpay": "^2.9.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  }
+}
